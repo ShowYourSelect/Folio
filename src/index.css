@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: 'Source Serif 4', Georgia, serif;
+    --font-editorial: 'Cormorant Garamond', Georgia, serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 115, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 120, 115, 0.38);
+}
+
+/* Editor prose & smart image rules */
+.folio-prose {
+  outline: none;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  line-height: 1.72;
+}
+
+.folio-prose:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.dark .folio-prose:empty::before {
+  color: #52525b;
+}
+
+.folio-prose::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+
+.folio-prose h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0.75rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+.folio-prose h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0.65rem 0 0.4rem;
+  letter-spacing: -0.015em;
+}
+
+.folio-prose p {
+  margin: 0.35rem 0;
+}
+
+.folio-prose ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+  margin: 0.45rem 0;
+}
+
+.folio-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+  margin: 0.45rem 0;
+}
+
+.folio-prose li {
+  margin: 0.2rem 0;
+}
+
+.folio-prose blockquote {
+  padding-left: 1rem;
+  font-style: italic;
+  opacity: 0.85;
+  margin: 0.75rem 0;
+}
+
+/* Smart embedded figures inside rich text */
+.folio-smart-figure {
+  user-select: none;
+  position: relative;
+  transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.folio-smart-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+.folio-smart-figure[data-layout="left"] {
+  float: left;
+  margin: 0.35rem 1.5rem 1rem 0;
+  clear: left;
+}
+
+.folio-smart-figure[data-layout="right"] {
+  float: right;
+  margin: 0.35rem 0 1rem 1.5rem;
+  clear: right;
+}
+
+.folio-smart-figure[data-layout="center-block"] {
+  display: block;
+  float: none;
+  margin: 1.5rem auto;
+  clear: both;
+}
+
+.folio-smart-figure[data-layout="full"] {
+  display: block;
+  float: none;
+  width: 100% !important;
+  margin: 1.5rem 0;
+  clear: both;
+}
+
+@media (max-width: 640px) {
+  .folio-smart-figure[data-layout="left"],
+  .folio-smart-figure[data-layout="right"] {
+    float: none;
+    width: 100% !important;
+    margin: 1rem 0;
+  }
+}
