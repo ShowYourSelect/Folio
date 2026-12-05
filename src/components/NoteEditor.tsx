@@ -214,8 +214,22 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     setPendingUploadSrc(null);
     setUploadError(null);
     activeEditableRef.current = null;
+    savedRangeRef.current = null;
     activeSectionIdRef.current = note?.sections[0]?.id ?? null;
   }, [note?.id]);
+
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      if (activeEditableRef.current?.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+  }, []);
 
   if (!note) {
     return (
@@ -283,11 +297,24 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
   const applyInlineStyleToSelection = (styles: Partial<CSSStyleDeclaration>): boolean => {
     const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      return false;
+    let range: Range | null = null;
+
+    if (
+      sel &&
+      sel.rangeCount > 0 &&
+      !sel.isCollapsed &&
+      activeEditableRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer)
+    ) {
+      range = sel.getRangeAt(0);
+    } else if (
+      savedRangeRef.current &&
+      !savedRangeRef.current.collapsed &&
+      activeEditableRef.current?.contains(savedRangeRef.current.commonAncestorContainer)
+    ) {
+      range = savedRangeRef.current.cloneRange();
     }
-    const range = sel.getRangeAt(0);
-    if (!activeEditableRef.current?.contains(range.commonAncestorContainer)) {
+
+    if (!range) {
       return false;
     }
 
@@ -298,10 +325,13 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       const extracted = range.extractContents();
       span.appendChild(extracted);
       range.insertNode(span);
-      sel.removeAllRanges();
       const newRange = document.createRange();
       newRange.selectNodeContents(span);
-      sel.addRange(newRange);
+      savedRangeRef.current = newRange.cloneRange();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+      }
     } catch {
       return false;
     }

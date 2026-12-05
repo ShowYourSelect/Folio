@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlignCenter,
   AlignLeft,
@@ -12,6 +13,7 @@ import {
   Palette,
   Strikethrough,
   Underline,
+  X,
 } from 'lucide-react';
 import {
   FONT_OPTIONS,
@@ -40,12 +42,60 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onPickImageFile,
 }) => {
   const [colorMenuOpen, setColorMenuOpen] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
   const [activeColor, setActiveColor] = useState('#2563EB');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const colorButtonRef = useRef<HTMLButtonElement>(null);
+  const colorPopoverRef = useRef<HTMLDivElement>(null);
 
   const preserveFocusMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
   };
+
+  const updatePopoverPosition = () => {
+    const btn = colorButtonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const popoverWidth = 240;
+    const maxLeft = Math.max(12, window.innerWidth - popoverWidth - 12);
+    const left = Math.min(Math.max(12, rect.left), maxLeft);
+    const top = Math.min(rect.bottom + 8, window.innerHeight - 200);
+    setPopoverPos({ top, left });
+  };
+
+  useEffect(() => {
+    if (!colorMenuOpen) return;
+    updatePopoverPosition();
+
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        colorPopoverRef.current?.contains(target) ||
+        colorButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setColorMenuOpen(false);
+    };
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setColorMenuOpen(false);
+    };
+
+    const handleResize = () => updatePopoverPosition();
+
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [colorMenuOpen]);
 
   return (
     <div className="px-4 sm:px-6 py-2 border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/95 dark:bg-[#0D0E11]/95 backdrop-blur-sm flex items-center gap-1.5 overflow-x-auto">
@@ -90,14 +140,20 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <ChevronDown className="w-3.5 h-3.5 text-stone-400 pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
       </div>
 
-      {/* Color picker popover */}
-      <div className="relative shrink-0">
+      {/* Color picker trigger + Portal popover */}
+      <div className="shrink-0">
         <button
+          ref={colorButtonRef}
           type="button"
           onMouseDown={preserveFocusMouseDown}
           onClick={() => setColorMenuOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16181E] border border-stone-200 dark:border-zinc-800 text-xs font-medium text-stone-700 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+            colorMenuOpen
+              ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-700 dark:text-blue-300'
+              : 'bg-white dark:bg-[#16181E] border-stone-200 dark:border-zinc-800 text-stone-700 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800'
+          }`}
           title="Цвет текста"
+          aria-expanded={colorMenuOpen}
         >
           <Palette className="w-3.5 h-3.5" />
           <span
@@ -106,56 +162,75 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           />
         </button>
 
-        {colorMenuOpen && (
-          <div
-            className="fixed sm:absolute left-4 sm:left-0 mt-1.5 z-40 w-56 p-3 rounded-xl bg-white dark:bg-[#181A20] border border-stone-200 dark:border-zinc-800 shadow-lg space-y-2.5"
-            onMouseLeave={() => setColorMenuOpen(false)}
-          >
-            <div className="text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-              Цвет выделенного текста
-            </div>
-            <div className="grid grid-cols-5 gap-2">
-              {TEXT_COLOR_PRESETS.map((preset) => (
+        {colorMenuOpen &&
+          createPortal(
+            <div
+              ref={colorPopoverRef}
+              style={{ top: popoverPos.top, left: popoverPos.left }}
+              className="fixed z-50 w-60 p-3.5 rounded-xl bg-white dark:bg-[#181A20] border border-stone-200 dark:border-zinc-800 shadow-xl space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-stone-600 dark:text-zinc-300">
+                  Цвет текста
+                </span>
                 <button
-                  key={preset.value}
                   type="button"
                   onMouseDown={preserveFocusMouseDown}
-                  onClick={() => {
-                    setActiveColor(preset.value);
-                    onColorChange(preset.value);
-                    setColorMenuOpen(false);
-                  }}
-                  title={preset.label}
-                  className="w-7 h-7 rounded-full border border-stone-300 dark:border-zinc-600 flex items-center justify-center hover:scale-105 transition-transform"
-                  style={{
-                    backgroundColor:
-                      preset.value === 'inherit' ? 'transparent' : preset.value,
-                  }}
+                  onClick={() => setColorMenuOpen(false)}
+                  className="p-1 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-zinc-200"
+                  aria-label="Закрыть палитру"
                 >
-                  {preset.value === 'inherit' && (
-                    <span className="text-[10px] font-semibold text-stone-500">
-                      А
-                    </span>
-                  )}
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ))}
-              <label
-                title="Свой цвет"
-                className="w-7 h-7 rounded-full border border-dashed border-stone-400 dark:border-zinc-500 flex items-center justify-center cursor-pointer text-[10px] font-bold text-stone-500 hover:border-blue-500"
-              >
-                +
-                <input
-                  type="color"
-                  className="sr-only"
-                  onChange={(e) => {
-                    setActiveColor(e.target.value);
-                    onColorChange(e.target.value);
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-        )}
+              </div>
+              <div className="grid grid-cols-5 gap-2.5">
+                {TEXT_COLOR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onMouseDown={preserveFocusMouseDown}
+                    onClick={() => {
+                      setActiveColor(preset.value);
+                      onColorChange(preset.value);
+                      setColorMenuOpen(false);
+                    }}
+                    title={preset.label}
+                    className={`w-8 h-8 rounded-full border flex items-center justify-center hover:scale-105 transition-transform ${
+                      activeColor === preset.value
+                        ? 'ring-2 ring-blue-600 ring-offset-2 dark:ring-offset-[#181A20] border-transparent'
+                        : 'border-stone-300 dark:border-zinc-600'
+                    }`}
+                    style={{
+                      backgroundColor:
+                        preset.value === 'inherit' ? 'transparent' : preset.value,
+                    }}
+                  >
+                    {preset.value === 'inherit' && (
+                      <span className="text-[11px] font-semibold text-stone-500">
+                        А
+                      </span>
+                    )}
+                  </button>
+                ))}
+                <label
+                  title="Свой цвет"
+                  className="w-8 h-8 rounded-full border border-dashed border-stone-400 dark:border-zinc-500 flex items-center justify-center cursor-pointer text-xs font-bold text-stone-500 hover:border-blue-500 hover:text-blue-600 transition-colors"
+                >
+                  +
+                  <input
+                    type="color"
+                    value={activeColor === 'inherit' ? '#2563EB' : activeColor}
+                    className="sr-only"
+                    onChange={(e) => {
+                      setActiveColor(e.target.value);
+                      onColorChange(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+            </div>,
+            document.body
+          )}
       </div>
 
       <div className="w-px h-5 bg-stone-200 dark:bg-zinc-800 mx-1 shrink-0" />
